@@ -119,13 +119,18 @@
     renderCurrentTab();
   };
 
-  async function renderCurrentTab() {
-    if (activeTab === 'agents') return renderAgentsTab();
-    if (activeTab === 'franchises') return renderFranchisesTab();
-    if (activeTab === 'sellers') return renderSellersTab();
-    if (activeTab === 'businesses') return renderBusinessesTab();
-    if (activeTab === 'payments') return renderPaymentsTab();
+    async function renderCurrentTab() {
+    try {
+      if (activeTab === 'agents') return await renderAgentsTab();
+      if (activeTab === 'franchises') return await renderFranchisesTab();
+      if (activeTab === 'sellers') return await renderSellersTab();
+      if (activeTab === 'businesses') return await renderBusinessesTab();
+      if (activeTab === 'payments') return await renderPaymentsTab();
+    } catch (err) {
+      mainEl.innerHTML = `<div class="p-5 rounded-2xl bg-red-500/15 border border-red-500/40 text-xs text-red-200">⚠️ Revisa las reglas de Firestore en Firebase (<code>allow read, write: if true;</code>): ${err.message || err}</div>`;
+    }
   }
+
 
   // === 1. ESTUDIO DE AGENTES IA 24/7 + QR + HISTÓRICO POR FECHA + INTERVENCIÓN HUMANA ===
   async function renderAgentsTab() {
