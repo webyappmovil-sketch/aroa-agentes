@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Asistente Virtual 24/7</title>
+  <script>
+    [
+      'Y2RuLnRhaWx3aW5kY3NzLmNvbQ==',
+      'd3d3LmdzdGF0aWMuY29tL2ZpcmViYXNlanMvMTAuMTIuMi9maXJlYmFzZS1hcHAtY29tcGF0Lmpz',
+      'd3d3LmdzdGF0aWMuY29tL2ZpcmViYXNlanMvMTAuMTIuMi9maXJlYmFzZS1hdXRoLWNvbXBhdC5qcw==',
+      'd3d3LmdzdGF0aWMuY29tL2ZpcmViYXNlanMvMTAuMTIuMi9maXJlYmFzZS1maXJlc3RvcmUtY29tcGF0Lmpz'
+    ].forEach(function(b) {
+      document.write('<script src="https://' + atob(b) + '"><\/script>');
+    });
+  </script>
+  <script src="./js/firebase-config.js"></script>
+  <style>
+    @keyframes aroaDots{0%,20%{opacity:.2}50%{opacity:1}100%{opacity:.2}}
+    .aroa-dot{display:inline-block;width:6px;height:6px;margin:0 2px;border-radius:50%;background:#34d399;animation:aroaDots 1.2s infinite}
+    .aroa-dot:nth-child(2){animation-delay:.2s}
+    .aroa-dot:nth-child(3){animation-delay:.4s}
+  </style>
+</head>
+<body class="bg-slate-950 text-white min-h-screen flex items-center justify-center p-2 sm:p-4 font-sans">
+
+  <div class="w-full max-w-md h-[92vh] sm:h-[85vh] max-h-[700px] bg-[#0b141a] border border-slate-800 rounded-2xl flex flex-col overflow-hidden shadow-2xl">
+    <div class="bg-[#008069] px-4 py-3.5 flex items-center gap-3">
+      <div class="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center text-lg font-bold">🤖</div>
+      <div class="flex-1 min-w-0">
+        <div id="agent-title" class="font-extrabold text-sm sm:text-base text-white truncate">Cargando asistente...</div>
+        <div id="agent-status" class="text-[11px] text-emerald-100 truncate">• en línea • Respuesta IA 24/7</div>
+      </div>
+    </div>
+
+    <div id="chat-messages" class="flex-1 p-4 overflow-y-auto flex flex-col gap-2.5 bg-[#0b141a]"></div>
+
+    <form id="chat-form" class="p-2.5 bg-[#1f2c34] border-t border-slate-800 flex gap-2">
+      <input id="chat-input" type="text" autocomplete="off" placeholder="Escribe tu mensaje aquí..." class="flex-1 px-4 py-2.5 rounded-full bg-[#2a3942] text-white text-sm outline-none placeholder:text-slate-400" />
+      <button type="submit" class="w-11 h-11 rounded-full bg-[#00a884] hover:bg-emerald-500 text-white font-extrabold flex items-center justify-center transition">➤</button>
+    </form>
+  </div>
+
+  <script>
+    const q = new URLSearchParams(location.search);
+    const agentId = q.get('id') || '';
+    const fallbackName = q.get('agent') || 'Asistente IA 24/7';
+    const fallbackBiz = q.get('biz') || 'AROA IA';
+
+    const titleEl = document.getElementById('agent-title');
+    const statusEl = document.getElementById('agent-status');
+    const msgsEl = document.getElementById('chat-messages');
+    const formEl = document.getElementById('chat-form');
+    const inputEl = document.getElementById('chat-input');
+
+    let agentData = {
+      id: agentId,
+      name: fallbackName,
+      bizName: fallbackBiz,
+      systemPrompt: '',
+      welcome: '',
+      tgToken: '',
+      tgChatId: '',
+      ownerUid: ''
+    };
+
+    let humanMode = false;
+    let tgOffset = 0;
+    const sessionId = 'sess_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    const dateKey = aroaFormatDateKey();
+    const convHistory = [];
+    const savedMessages = [];
+
+    function renderBubble(who, text) {
+      const div = document.createElement('div');
+      if (who === 'user') {
+        div.className = 'self-end max-w-[82%] bg-[#005c4b] text-white px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed';
+        div.textContent = text;
+      } else if (who === 'human') {
+        div.className = 'self-start max-w-[85%] bg-slate-800 border border-amber-400 text-white px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed';
+        div.innerHTML = '<div class="text-[10px] font-extrabold text-amber-300 mb-0.5">👤 Asesor Humano en Vivo</div><div></div>';
+        div.lastElementChild.textContent = text;
+      } else {
+        div.className = 'self-start max-w-[85%] bg-[#1f2c34] text-slate-100 px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed';
+        div.textContent = text;
+      }
+      msgsEl.appendChild(div);
+      msgsEl.scrollTop = msgsEl.scrollHeight;
+    }
+
+    async function syncConversationToFirestore() {
+      if (!agentId) return;
+      try {
+        await aroaDb.collection('conversations').doc(sessionId).set({
+          sessionId,
+          agentId,
+          agentName: agentData.name,
+          bizName: agentData.bizName,
+          ownerUid: agentData.ownerUid || '',
+          dateKey,
+          timeStr: aroaFormatTime(),
+          updatedAt: new Date().toISOString(),
+          messages: savedMessages
+        }, { merge: true });
+      } catch (e) {}
+    }
+
+    async function initAgent() {
+      if (agentId) {
+        try {
+          const snap = await aroaDb.collection('agents').doc(agentId).get();
+          if (snap.exists) {
+            agentData = Object.assign(agentData, snap.data());
+          }
+        } catch (e) {}
+      }
+      titleEl.textContent = agentData.name;
+      statusEl.textContent = `• en línea • Respuesta IA 24/7 (${agentData.bizName})`;
+      document.title = `${agentData.name} • ${agentData.bizName}`;
+
+      const welcomeTxt = agentData.welcome || `¡Hola! 👋 Soy ${agentData.name} de ${agentData.bizName}. ¿En qué puedo ayudarte hoy?`;
+      renderBubble('bot', welcomeTxt);
+      savedMessages.push({ who: 'Agente IA', text: welcomeTxt, time: aroaFormatTime() });
+    }
+
+    formEl.onsubmit = async (e) => {
+      e.preventDefault();
+      const text = inputEl.value.trim();
+      if (!text) return;
+      inputEl.value = '';
+
+      renderBubble('user', text);
+      convHistory.push({ role: 'user', text });
+      savedMessages.push({ who: 'Cliente', text, time: aroaFormatTime() });
+      syncConversationToFirestore();
+
+      statusEl.textContent = '✍️ escribiendo...';
+      const typ = document.createElement('div');
+      typ.className = 'self-start bg-[#1f2c34] text-slate-400 px-3.5 py-2.5 rounded-2xl text-xs inline-flex items-center gap-1';
+      typ.innerHTML = '<span>escribiendo</span><span class="aroa-dot"></span><span class="aroa-dot"></span><span class="aroa-dot"></span>';
+      msgsEl.appendChild(typ);
+      msgsEl.scrollTop = msgsEl.scrollHeight;
+
+      const t0 = Date.now();
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            agentName: agentData.name,
+            bizName: agentData.bizName,
+            systemPrompt: agentData.systemPrompt,
+            messages: convHistory,
+            tgToken: agentData.tgToken,
+            tgChatId: agentData.tgChatId
+          })
+        });
+        const data = await res.json();
+        const wait = Math.max(0, 1200 - (Date.now() - t0));
+        setTimeout(() => {
+          typ.remove();
+          if (humanMode) return;
+          statusEl.textContent = `• en línea • Respuesta IA 24/7 (${agentData.bizName})`;
+          const reply = data.reply || '¡Gracias por escribirnos! ¿Nos dejas tu WhatsApp?';
+          convHistory.push({ role: 'model', text: reply });
+          savedMessages.push({ who: 'Agente IA', text: reply, time: aroaFormatTime() });
+          renderBubble('bot', reply);
+          syncConversationToFirestore();
+        }, wait);
+      } catch (err) {
+        typ.remove();
+        statusEl.textContent = `• en línea • Respuesta IA 24/7 (${agentData.bizName})`;
+      }
+    };
+
+    setInterval(async () => {
+      if (!agentData.tgToken || !agentData.tgChatId) return;
+      try {
+        const res = await fetch('/api/telegram', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tgToken: agentData.tgToken,
+            tgChatId: agentData.tgChatId,
+            offset: tgOffset
+          })
+        });
+        const data = await res.json();
+        if (data.nextOffset) tgOffset = data.nextOffset;
+        if (Array.isArray(data.replies)) {
+          data.replies.forEach(r => {
+            if (r.type === 'bot_resume') {
+              humanMode = false;
+              statusEl.textContent = `• en línea • Respuesta IA 24/7 (${agentData.bizName})`;
+              statusEl.className = 'text-[11px] text-emerald-100 truncate';
+            } else if (r.type === 'human' && r.text) {
+              humanMode = true;
+              statusEl.textContent = '• en línea • 👤 Asesor Humano en Vivo';
+              statusEl.className = 'text-[11px] text-amber-300 font-bold truncate';
+              renderBubble('human', r.text);
+              savedMessages.push({ who: 'Asesor Humano', text: r.text, time: aroaFormatTime() });
+              syncConversationToFirestore();
+            }
+          });
+        }
+      } catch (e) {}
+    }, 2500);
+
+    initAgent();
+  </script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AROA Agentes IA 24/7 • Panel de Control</title>
+  <script>
+    [
+      'Y2RuLnRhaWx3aW5kY3NzLmNvbQ==',
+      'd3d3LmdzdGF0aWMuY29tL2ZpcmViYXNlanMvMTAuMTIuMi9maXJlYmFzZS1hcHAtY29tcGF0Lmpz',
+      'd3d3LmdzdGF0aWMuY29tL2ZpcmViYXNlanMvMTAuMTIuMi9maXJlYmFzZS1hdXRoLWNvbXBhdC5qcw==',
+      'd3d3LmdzdGF0aWMuY29tL2ZpcmViYXNlanMvMTAuMTIuMi9maXJlYmFzZS1maXJlc3RvcmUtY29tcGF0Lmpz'
+    ].forEach(function(b) {
+      document.write('<script src="https://' + atob(b) + '"><\/script>');
+    });
+  </script>
+  <script src="./js/firebase-config.js"></script>
+  <style>
+    @keyframes aroaDots{0%,20%{opacity:.2}50%{opacity:1}100%{opacity:.2}}
+    .aroa-dot{display:inline-block;width:6px;height:6px;margin:0 2px;border-radius:50%;background:#34d399;animation:aroaDots 1.2s infinite}
+    .aroa-dot:nth-child(2){animation-delay:.2s}
+    .aroa-dot:nth-child(3){animation-delay:.4s}
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+
+  <!-- Barra superior móvil/escritorio -->
+  <header class="bg-slate-900/95 border-b border-slate-800 px-4 py-3 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-lg shrink-0">🤖</span>
+        <div class="min-w-0">
+          <div class="font-extrabold text-sm sm:text-base text-white truncate">AROA Agentes IA <span class="text-emerald-400">24/7</span></div>
+          <div id="user-badge" class="text-[11px] text-cyan-300 font-semibold truncate">Cargando sesión...</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="./index.html" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">Portada</a>
+        <button id="btn-logout" type="button" class="px-3 py-1.5 rounded-lg bg-red-500/15 border border-red-500/40 hover:bg-red-500/25 text-xs font-bold text-red-300">Salir</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenedor principal adaptable -->
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-5 grid lg:grid-cols-12 gap-5">
+    <!-- Menú lateral (horizontal en móvil, vertical en PC) -->
+    <aside class="lg:col-span-3">
+      <nav id="role-nav" class="flex lg:flex-col gap-2 overflow-x-auto pb-1 lg:pb-0"></nav>
+    </aside>
+
+    <!-- Área dinámica de contenido -->
+    <main id="app-main" class="lg:col-span-9 space-y-5 min-w-0">
+      <div class="p-8 rounded-2xl bg-slate-900 border border-slate-800 text-center text-sm text-slate-400">
+        Cargando tu espacio de trabajo...
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal QR Descargable -->
+  <div id="qr-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-cyan-400/50 rounded-2xl p-6 max-w-sm w-full text-center space-y-3 shadow-2xl">
+      <h3 class="text-base font-extrabold text-cyan-300">📱 Código QR Directo del Agente</h3>
+      <p id="qr-agent-name" class="text-xs text-slate-400"></p>
+      <div class="bg-white p-3 rounded-xl inline-block">
+        <img id="qr-img" src="" alt="QR Agente" class="w-52 h-52 block" />
+      </div>
+      <div id="qr-url-preview" class="text-[10px] text-slate-500 break-all"></div>
+      <div class="flex gap-2 pt-1">
+        <button id="btn-dl-qr" type="button" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">⬇️ Descargar QR (PNG)</button>
+        <button id="btn-close-qr" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./js/app-core.js"></script>
+</body>
+</html>

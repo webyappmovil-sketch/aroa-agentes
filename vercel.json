@@ -1,0 +1,8 @@
+{
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/app", "destination": "/public/app.html" },
+    { "source": "/chat", "destination": "/public/chat.html" },
+    { "source": "/(.*)", "destination": "/public/$1" }
+  ]
+}
