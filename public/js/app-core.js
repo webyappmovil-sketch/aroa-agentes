@@ -133,22 +133,23 @@
 
 
   // === 1. ESTUDIO DE AGENTES IA 24/7 + QR + HISTÓRICO POR FECHA + INTERVENCIÓN HUMANA ===
-  async function renderAgentsTab() {
+    async function renderAgentsTab() {
     const isSeller = userProfile.role === 'seller';
     let snap;
     if (userProfile.role === 'super_admin') {
-      snap = await aroaDb.collection('agents').orderBy('createdAt', 'desc').get().catch(() => aroaDb.collection('agents').get());
+      snap = await aroaDb.collection('agents').get();
     } else {
       snap = await aroaDb.collection('agents').where('ownerUid', '==', currentUser.uid).get();
     }
-    const agents = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const agents = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
 
-    // Si es vendedor y aún no tiene su agente de prueba, le creamos uno listo para demostrar
     if (isSeller && agents.length === 0) {
       const demoRef = aroaDb.collection('agents').doc();
       const demoData = {
         name: `Asistente Demo • ${userProfile.name}`,
         bizName: 'Demostración Comercial 24/7',
+        goal: 'Agendar Citas (Setter)',
+        knowledge: 'Empresa: AROA IA\nServicios: Asistentes Virtuales IA 24/7 para Web, QR y Telegram.',
         systemPrompt: 'Eres un asistente virtual comercial 24/7. Demuestra al dueño del negocio cómo atiendes clientes, respondes preguntas y recoges su WhatsApp para cerrar ventas.',
         welcome: `¡Hola! 👋 Soy el Asistente IA de demostración de ${userProfile.name}. Pregúntame lo que quieras para ver cómo atiendo a tus clientes 24/7.`,
         tgToken: '',
@@ -168,50 +169,91 @@
       <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 p-4 rounded-2xl">
         <div>
           <h1 class="text-base sm:text-lg font-black text-white">${isSeller ? '🤖 Mi Agente de Prueba Comercial' : '🤖 Estudio de Agentes IA 24/7'}</h1>
-          <p class="text-xs text-slate-400">Crea asistentes con QR descargable, historial agrupado por fecha y conexión en vivo a Telegram.</p>
+          <p class="text-xs text-slate-400">Extrae info de cualquier web, suma tu experiencia, genera el prompt experto y despliega con QR y Telegram.</p>
         </div>
         ${(!isSeller && !testingAgent) ? `<button type="button" id="btn-toggle-new-agent" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">+ Nuevo Agente IA</button>` : ''}
       </div>
 
-      <!-- Formulario Crear/Editar Agente -->
-      <form id="form-agent" class="hidden bg-slate-900 border border-emerald-500/40 p-5 rounded-2xl space-y-3">
-        <div class="flex justify-between items-center">
-          <h2 id="form-agent-title" class="text-sm font-extrabold text-emerald-300">✨ Configurar Agente IA 24/7</h2>
-          <button type="button" id="btn-cancel-agent" class="text-xs text-slate-400 hover:text-white">✕ Cerrar</button>
+      <form id="form-agent" class="hidden bg-slate-900 border border-cyan-500/40 p-5 rounded-2xl space-y-4 shadow-2xl">
+        <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+          <h2 id="form-agent-title" class="text-sm sm:text-base font-extrabold text-amber-300">✨ Configurar Agente IA 24/7</h2>
+          <button type="button" id="btn-cancel-agent" class="text-xs text-slate-400 hover:text-white font-bold">✕ Cerrar</button>
         </div>
         <input type="hidden" id="ag-id" />
-        <div class="grid sm:grid-cols-2 gap-3">
+
+        <!-- 1. Extraer Información desde URL -->
+        <div class="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2">
+          <label class="block text-xs font-extrabold text-cyan-400">🌐 1. Extraer Información desde URL de la Web (se suma a tu información manual)</label>
+          <div class="flex flex-wrap gap-2">
+            <input id="ag-url" type="text" placeholder="https://webdelcliente.com" class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white outline-none focus:border-cyan-400" />
+            <button type="button" id="btn-extract-web" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs transition">🌐 Extraer Web + Crear Prompt</button>
+          </div>
+        </div>
+
+        <!-- Nombre, Negocio y Objetivo Principal -->
+        <div class="grid sm:grid-cols-3 gap-3">
           <div>
             <label class="block text-xs font-bold text-slate-300 mb-1">Nombre del Agente</label>
-            <input id="ag-name" required placeholder="Ej. Aroa • Asistente Ventas" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+            <input id="ag-name" required placeholder="Ej. Aroa • Asistente Ecuaweb" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-300 mb-1">Nombre del Negocio</label>
-            <input id="ag-biz" required placeholder="Ej. Clínica Dental Madrid" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+            <input id="ag-biz" required placeholder="Ej. Ecuaweb y App Móvil" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">Objetivo Principal</label>
+            <select id="ag-goal" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white">
+              <option value="Agendar Citas (Setter)">📅 Agendar Citas (Setter)</option>
+              <option value="Soporte 24/7">🛠️ Soporte 24/7</option>
+              <option value="Cualificar Leads y Ventas">💰 Cualificar Leads y Ventas</option>
+              <option value="Atención al Cliente y Pedidos">🛍️ Atención al Cliente y Pedidos</option>
+            </select>
           </div>
         </div>
+
+        <!-- 2. Base de Conocimiento (Web + Experiencia manual) -->
         <div>
-          <label class="block text-xs font-bold text-slate-300 mb-1">Saludo inicial al abrir el QR o Link</label>
-          <input id="ag-welcome" placeholder="¡Hola! 👋 Soy Aroa, ¿en qué puedo ayudarte hoy?" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white" />
+          <label class="block text-xs font-extrabold text-sky-300 mb-1">📘 2. Base de Conocimiento (Info extraída de la Web + Experiencia y datos manuales que añadas aquí)</label>
+          <textarea id="ag-knowledge" rows="4" placeholder="Empresa: Ecuaweb y App Móvil&#10;Sector: Diseño web y desarrollo de miniapps&#10;Servicios, precios y experiencia..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white leading-relaxed"></textarea>
         </div>
-        <div>
-          <label class="block text-xs font-bold text-slate-300 mb-1">Objetivo, Servicios y Precios (Instrucciones IA)</label>
-          <textarea id="ag-prompt" rows="3" required placeholder="Ej. Eres asesora de Clínica Dental. Limpieza 45€, blanqueamiento 150€. Pide el WhatsApp del cliente para agendar cita." class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white"></textarea>
+
+        <!-- 3. Prompt Principal del Sistema -->
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="text-xs font-extrabold text-pink-400">🎯 3. Prompt Principal del Sistema (Cerebro del Agente)</label>
+            <div class="flex gap-2">
+              <button type="button" id="btn-copy-prompt" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-[11px]">📋 Copiar Prompt</button>
+              <button type="button" id="btn-gen-expert" class="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px]">👑 Generar Prompt Experto</button>
+            </div>
+          </div>
+          <textarea id="ag-prompt" rows="4" required placeholder="Pulsa 'Generar Prompt Experto' o 'Extraer Web + Crear Prompt'..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white leading-relaxed"></textarea>
         </div>
-        <div class="grid sm:grid-cols-2 gap-3 pt-1 border-t border-slate-800">
+
+        <!-- Saludo y Telegram del Cliente -->
+        <div class="grid sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800">
           <div>
-            <label class="block text-xs font-bold text-cyan-300 mb-1">Telegram Bot Token del Cliente (Opcional)</label>
+            <label class="block text-xs font-bold text-slate-300 mb-1">Saludo inicial al abrir QR/Link</label>
+            <input id="ag-welcome" placeholder="¡Hola! 👋 Soy Aroa, ¿en qué puedo ayudarte?" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-cyan-300 mb-1">Telegram Bot Token (Cliente)</label>
             <input id="ag-tg-token" placeholder="9252752373:AAH..." class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-cyan-300 mb-1">Telegram Chat ID del Cliente (Opcional)</label>
+            <label class="block text-xs font-bold text-cyan-300 mb-1">Telegram Chat ID (Cliente)</label>
             <input id="ag-tg-chat" placeholder="9165407568" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
           </div>
         </div>
-        <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">💾 Guardar Agente en Firebase</button>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+          <button type="button" id="btn-copy-all" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs">📋 Copiar Todo (Prompt + Conocimiento)</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">💾 Guardar Agente IA</button>
+        </div>
       </form>
+
       <div id="live-test-zone"></div>
       <div id="history-zone"></div>
+
       <div class="grid md:grid-cols-2 gap-4">
         ${visibleAgents.length === 0 ? '<div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 text-xs text-slate-400">Aún no has creado ningún agente. Pulsa <strong>+ Nuevo Agente IA</strong> para empezar.</div>' : ''}
         ${visibleAgents.map(ag => `
@@ -219,8 +261,9 @@
             <div>
               <div class="flex items-start justify-between gap-2">
                 <div>
-                  <span class="text-[11px] font-bold text-emerald-400">● Activo 24/7 • ${ag.bizName}</span>
+                  <span class="text-[11px] font-bold text-emerald-400">● Activo • ${ag.bizName}</span>
                   <h3 class="text-base font-black text-white mt-0.5">🤖 ${ag.name}</h3>
+                  <div class="text-[11px] font-bold text-cyan-300">Objetivo: ${ag.goal || 'Soporte 24/7'}</div>
                 </div>
                 <div class="flex gap-1.5 shrink-0">
                   <button type="button" onclick="window.startTestAgent('${ag.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-extrabold text-xs">▶ Probar</button>
@@ -230,10 +273,10 @@
               <p class="text-xs text-slate-400 mt-2 line-clamp-2">${ag.systemPrompt || ''}</p>
             </div>
             <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-800">
-              <button type="button" onclick="window.openHistoryModal('${ag.id}', '${ag.name.replace(/'/g, '')}')" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-bold text-[11px]">📜 Histórico</button>
-              <button type="button" onclick="window.copyAgentLink(this, '${ag.id}', '${ag.name.replace(/'/g, '')}', '${ag.bizName.replace(/'/g, '')}')" class="px-2.5 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/40 text-sky-300 font-bold text-[11px]">🔗 Link</button>
-              <button type="button" onclick="window.openAgentQr('${ag.id}', '${ag.name.replace(/'/g, '')}', '${ag.bizName.replace(/'/g, '')}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-bold text-[11px]">📱 QR</button>
-              ${!isSeller ? `<button type="button" onclick="window.deleteAgent('${ag.id}', '${ag.name.replace(/'/g, '')}')" class="ml-auto px-2.5 py-1.5 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 font-bold text-[11px]">🗑️</button>` : ''}
+              ${'<' + 'button'} type="button" onclick="window.openHistoryModal('${ag.id}', '${ag.name.replace(/'/g, '')}')" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-bold text-[11px]">📜 Histórico</button>
+              ${'<' + 'button'} type="button" onclick="window.copyAgentLink(this, '${ag.id}', '${ag.name.replace(/'/g, '')}', '${ag.bizName.replace(/'/g, '')}')" class="px-2.5 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/40 text-sky-300 font-bold text-[11px]">🔗 Link</button>
+              ${'<' + 'button'} type="button" onclick="window.openAgentQr('${ag.id}', '${ag.name.replace(/'/g, '')}', '${ag.bizName.replace(/'/g, '')}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-bold text-[11px]">📱 QR</button>
+              ${!isSeller ? `${'<' + 'button'} type="button" onclick="window.deleteAgent('${ag.id}', '${ag.name.replace(/'/g, '')}')" class="ml-auto px-2.5 py-1.5 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 font-bold text-[11px]">🗑️</button>` : ''}
             </div>
           </div>
         `).join('')}
@@ -249,14 +292,58 @@
       };
     }
     document.getElementById('btn-cancel-agent').onclick = () => formAg.classList.add('hidden');
+    async function runPromptBuilder(mode) {
+      const btn = mode === 'extract' ? document.getElementById('btn-extract-web') : document.getElementById('btn-gen-expert');
+      const prevTxt = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '⏳ Generando con IA...';
+      try {
+        const res = await fetch('/api/extract', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mode,
+            url: document.getElementById('ag-url').value.trim(),
+            agentName: document.getElementById('ag-name').value.trim(),
+            goal: document.getElementById('ag-goal').value,
+            manualKnowledge: document.getElementById('ag-knowledge').value.trim()
+          })
+        });
+        const data = await res.json();
+        if (data.knowledge) document.getElementById('ag-knowledge').value = data.knowledge;
+        if (data.prompt) document.getElementById('ag-prompt').value = data.prompt;
+      } catch (e) {}
+      btn.disabled = false;
+      btn.textContent = prevTxt;
+    }
+    document.getElementById('btn-extract-web').onclick = () => runPromptBuilder('extract');
+    document.getElementById('btn-gen-expert').onclick = () => runPromptBuilder('expert');
+    document.getElementById('btn-copy-prompt').onclick = function() {
+      const txt = document.getElementById('ag-prompt').value;
+      if (navigator.clipboard && txt) navigator.clipboard.writeText(txt);
+      this.textContent = '✅ Copiado';
+      setTimeout(() => { this.textContent = '📋 Copiar Prompt'; }, 1600);
+    };
+    document.getElementById('btn-copy-all').onclick = function() {
+      const all = `PROMPT:\n${document.getElementById('ag-prompt').value}\n\nBASE DE CONOCIMIENTO:\n${document.getElementById('ag-knowledge').value}`;
+      if (navigator.clipboard) navigator.clipboard.writeText(all);
+      this.textContent = '✅ Todo Copiado';
+      setTimeout(() => { this.textContent = '📋 Copiar Todo (Prompt + Conocimiento)'; }, 1600);
+    };
     formAg.onsubmit = async (e) => {
       e.preventDefault();
       const id = document.getElementById('ag-id').value;
+      const knowledge = document.getElementById('ag-knowledge').value.trim();
+      const rawPrompt = document.getElementById('ag-prompt').value.trim();
       const payload = {
+        url: document.getElementById('ag-url').value.trim(),
         name: document.getElementById('ag-name').value.trim(),
         bizName: document.getElementById('ag-biz').value.trim(),
+        goal: document.getElementById('ag-goal').value,
+        knowledge,
+        systemPrompt: knowledge ? `${rawPrompt}\n\nBASE DE CONOCIMIENTO:\n${knowledge}` : rawPrompt,
+        rawPrompt,
         welcome: document.getElementById('ag-welcome').value.trim(),
-        systemPrompt: document.getElementById('ag-prompt').value.trim(),
         tgToken: document.getElementById('ag-tg-token').value.trim(),
         tgChatId: document.getElementById('ag-tg-chat').value.trim(),
         ownerUid: currentUser.uid,
@@ -276,10 +363,13 @@
       const ag = agents.find(x => x.id === id);
       if (!ag) return;
       document.getElementById('ag-id').value = ag.id;
+      document.getElementById('ag-url').value = ag.url || '';
       document.getElementById('ag-name').value = ag.name || '';
       document.getElementById('ag-biz').value = ag.bizName || '';
+      document.getElementById('ag-goal').value = ag.goal || 'Agendar Citas (Setter)';
+      document.getElementById('ag-knowledge').value = ag.knowledge || '';
+      document.getElementById('ag-prompt').value = ag.rawPrompt || ag.systemPrompt || '';
       document.getElementById('ag-welcome').value = ag.welcome || '';
-      document.getElementById('ag-prompt').value = ag.systemPrompt || '';
       document.getElementById('ag-tg-token').value = ag.tgToken || '';
       document.getElementById('ag-tg-chat').value = ag.tgChatId || '';
       formAg.classList.remove('hidden');
@@ -302,6 +392,7 @@
     if (testingAgent) renderLiveTestBox();
     if (histAgent) renderHistoryBox();
   }
+
   function renderLiveTestBox() {
     const zone = document.getElementById('live-test-zone');
     if (!zone || !testingAgent) return;
