@@ -1,0 +1,9 @@
+{
+  "name": "aroa-agentes-247",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Plataforma SaaS Multi-Rol de Agentes IA 24/7 (Admin, Franquiciado, Vendedor y Chat QR)",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
