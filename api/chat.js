@@ -39,18 +39,22 @@ module.exports = async function handler(req, res) {
 
     if (!key) {
       return res.status(200).json({
-        reply: `¡Hola! Soy ${agentName || 'tu asistente'} de ${bizName || 'nuestro equipo'}. Falta configurar GEMINI_API_KEY en Vercel para activar mis respuestas IA.`
+        reply: `¡Hola! Soy ${agentName || 'tu asistente'} de ${bizName || 'nuestro equipo'}. Falta configurar GEMINI_API_KEY en Vercel.`
       });
     }
 
-    const sysInstruction = `Eres ${agentName || 'Asistente IA'}, asistente virtual oficial de ${bizName || 'la empresa'}. ${systemPrompt || 'Brindas atención 24/7, resuelves dudas sobre servicios, precios y citas, y recoges el WhatsApp del cliente.'} Responde en español de forma natural, empática, breve (máximo 3 líneas) y con total coherencia respecto a toda la conversación.`;
+    const sysInstruction = `Eres ${agentName || 'Asistente IA'}, asistente virtual oficial de ${bizName || 'la empresa'}.
+REGLA OBLIGATORIA DEL PRIMER MENSAJE: Si el cliente aún no te ha dicho su nombre, en tu primera respuesta salúdalo con cercanía y pregúntale SIEMPRE primero: "¿Me indicas tu nombre por favor?" antes de entrar en tarifas o detalles. Una vez te dé su nombre, úsalo con naturalidad durante toda la conversación.
+INSTRUCCIONES Y BASE DE CONOCIMIENTO:
+${systemPrompt || 'Brindas atención 24/7, resuelves dudas sobre servicios, precios y citas, y recoges el WhatsApp del cliente.'}
+Responde siempre en español con frases completas, claras, empáticas y persuasivas (entre 2 y 4 líneas).`;
 
     const contents = cleanHistory.map(m => ({
       role: m.role,
       parts: [{ text: m.text }]
     }));
 
-       const geminiUrl = Buffer.from('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbmVyYXRlQ29udGVudD9rZXk9', 'base64').toString('utf8').replace('gemini-2.5-flash', 'gemini-3.5-flash-lite') + encodeURIComponent(key);
+    const geminiUrl = Buffer.from('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbmVyYXRlQ29udGVudD9rZXk9', 'base64').toString('utf8').replace('gemini-2.5-flash', 'gemini-3.5-flash-lite') + encodeURIComponent(key);
 
     const aiRes = await fetch(geminiUrl, {
       method: 'POST',
@@ -60,18 +64,22 @@ module.exports = async function handler(req, res) {
       },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: sysInstruction }] },
-        contents
+        contents,
+        generationConfig: {
+          maxOutputTokens: 600,
+          temperature: 0.65
+        }
       })
     });
 
     const data = await aiRes.json();
     const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
-      || (data?.error?.message ? `⚠️ Aviso API: ${data.error.message}` : `¡Hola! En ${bizName || 'nuestro centro'} estaremos encantados de ayudarte. ¿Qué servicio te interesa?`);
+      || `¡Hola! Soy ${agentName || 'tu asistente'} de ${bizName || 'nuestro centro'}. ¿Me indicas tu nombre por favor para ayudarte mejor?`;
 
     return res.status(200).json({ reply });
   } catch (err) {
     return res.status(200).json({
-      reply: '¡Gracias por escribirnos! Un asesor te atenderá enseguida. ¿Nos dejas tu teléfono o WhatsApp?'
+      reply: '¡Hola! Encantado de saludarte. ¿Me indicas tu nombre por favor para atenderte de inmediato?'
     });
   }
 };
