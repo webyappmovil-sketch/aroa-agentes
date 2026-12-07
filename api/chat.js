@@ -65,21 +65,22 @@ Responde siempre en español con frases completas, claras, empáticas y persuasi
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: sysInstruction }] },
         contents,
-        generationConfig: {
-          maxOutputTokens: 600,
-          temperature: 0.65
+                generationConfig: {
+          maxOutputTokens: 800,
+          temperature: 0.65,
+          thinkingConfig: { thinkingBudget: 0 }
         }
       })
     });
 
     const data = await aiRes.json();
+    const isFirstTurn = cleanHistory.length <= 1;
     const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
-      || `¡Hola! Soy ${agentName || 'tu asistente'} de ${bizName || 'nuestro centro'}. ¿Me indicas tu nombre por favor para ayudarte mejor?`;
+      || (isFirstTurn
+        ? `¡Hola! Soy ${agentName || 'tu asistente'} de ${bizName || 'nuestro centro'}. ¿Me indicas tu nombre por favor para ayudarte mejor?`
+        : `¡Perfecto! En ${bizName || 'nuestro salón'} estaremos encantados de atenderte. ¿Qué servicio te gustaría reservar o sobre cuál quieres información?`);
 
     return res.status(200).json({ reply });
-  } catch (err) {
-    return res.status(200).json({
-      reply: '¡Hola! Encantado de saludarte. ¿Me indicas tu nombre por favor para atenderte de inmediato?'
-    });
+
   }
 };
