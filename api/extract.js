@@ -53,7 +53,9 @@ Reglas del prompt que debes redactar:
 3. Incluye instrucciones claras para pedir el número de WhatsApp o agendar cita cuando el cliente muestre interés, y ofrecer transferir con un asesor humano si lo solicita.
 4. Devuelve ÚNICAMENTE el texto final del prompt listo para usar, sin saludos ni explicaciones extra.`;
 
-       const aiRes = await fetch(atob('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbmVyYXRlQ29udGVudD9rZXk9') + key, {
+           const geminiUrl = Buffer.from('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbmVyYXRlQ29udGVudD9rZXk9', 'base64').toString('utf8').replace('gemini-2.5-flash', 'gemini-3.5-flash-lite') + encodeURIComponent(key);
+    const aiRes = await fetch(geminiUrl, {
+
 
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
