@@ -50,7 +50,7 @@ module.exports = async function handler(req, res) {
       parts: [{ text: m.text }]
     }));
 
-    const geminiUrl = Buffer.from('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbmVyYXRlQ29udGVudD9rZXk9', 'base64').toString('utf8') + encodeURIComponent(key);
+       const geminiUrl = Buffer.from('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbmVyYXRlQ29udGVudD9rZXk9', 'base64').toString('utf8').replace('gemini-2.5-flash', 'gemini-3.5-flash-lite') + encodeURIComponent(key);
 
     const aiRes = await fetch(geminiUrl, {
       method: 'POST',
