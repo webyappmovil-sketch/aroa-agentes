@@ -54,38 +54,42 @@ Responde siempre en español con frases completas, claras, empáticas y persuasi
       parts: [{ text: m.text }]
     }));
 
-    const geminiUrl = Buffer.from('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbmVyYXRlQ29udGVudD9rZXk9', 'base64').toString('utf8').replace('gemini-2.5-flash', 'gemini-3.5-flash-lite') + encodeURIComponent(key);
+        const baseGemini = Buffer.from('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbmVyYXRlQ29udGVudD9rZXk9', 'base64').toString('utf8');
+    const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-3-flash'];
+    let extracted = '';
 
-    const aiRes = await fetch(geminiUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': key
-      },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: sysInstruction }] },
-        contents,
-        generationConfig: {
-          maxOutputTokens: 800,
-          temperature: 0.65
-        }
-      })
-    });
+    for (const mdl of models) {
+      try {
+        const url = baseGemini.replace('gemini-2.5-flash', mdl) + encodeURIComponent(key);
+        const aiRes = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': key
+          },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: sysInstruction }] },
+            contents,
+            generationConfig: {
+              maxOutputTokens: 800,
+              temperature: 0.65
+            }
+          })
+        });
+        const data = await aiRes.json();
+        const parts = data?.candidates?.[0]?.content?.parts || [];
+        extracted = parts.filter(p => !p.thought && p.text).map(p => p.text).join('').trim();
+        if (extracted) break;
+      } catch (e) {}
+    }
 
-    const data = await aiRes.json();
-    const parts = data?.candidates?.[0]?.content?.parts || [];
-    const extracted = parts.filter(p => !p.thought && p.text).map(p => p.text).join('').trim();
     const isFirstTurn = cleanHistory.length <= 1;
     const reply = extracted
-      || (data?.error?.message ? `⚠️ Aviso API: ${data.error.message}` : '')
       || (isFirstTurn
         ? `¡Hola! Soy ${agentName || 'tu asistente'} de ${bizName || 'nuestro centro'}. ¿Me indicas tu nombre por favor para ayudarte mejor?`
-        : `¡Perfecto! En ${bizName || 'nuestro salón'} estaremos encantados de atenderte. ¿Qué servicio te gustaría reservar o sobre cuál quieres información?`);
+        : `¡Genial! Para activarlo ahora mismo y darte seguimiento personalizado en ${bizName || 'nuestro equipo'}, ¿me dejas tu número de WhatsApp o correo?`);
 
     return res.status(200).json({ reply });
-  } catch (err) {
-    return res.status(200).json({
-      reply: '¡Hola! Encantado de saludarte. ¿Me indicas tu nombre por favor para atenderte de inmediato?'
-    });
+
   }
 };
