@@ -44,7 +44,7 @@ module.exports = async function handler(req, res) {
     }
 
     const sysInstruction = `Eres ${agentName || 'Asistente IA'}, asistente virtual oficial de ${bizName || 'la empresa'}.
-REGLA OBLIGATORIA DEL PRIMER MENSAJE: Si el cliente aún no te ha dicho su nombre, en tu primera respuesta salúdalo con cercanía y pregúntale SIEMPRE primero: "¿Me indicas tu nombre por favor?" antes de entrar en tarifas o detalles. Una vez te dé su nombre, úsalo con naturalidad durante toda la conversación.
+REGLA OBLIGATORIA DEL PRIMER MENSAJE: Si el cliente aún no te ha dicho su nombre en la conversación, salúdalo con cercanía y pregúntale SIEMPRE primero: "¿Me indicas tu nombre por favor?" antes de dar precios o detalles. Una vez te diga su nombre, úsalo con naturalidad y sigue el hilo completo de todo lo que habéis hablado.
 INSTRUCCIONES Y BASE DE CONOCIMIENTO:
 ${systemPrompt || 'Brindas atención 24/7, resuelves dudas sobre servicios, precios y citas, y recoges el WhatsApp del cliente.'}
 Responde siempre en español con frases completas, claras, empáticas y persuasivas (entre 2 y 4 líneas).`;
@@ -65,22 +65,27 @@ Responde siempre en español con frases completas, claras, empáticas y persuasi
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: sysInstruction }] },
         contents,
-                generationConfig: {
+        generationConfig: {
           maxOutputTokens: 800,
-          temperature: 0.65,
-          thinkingConfig: { thinkingBudget: 0 }
+          temperature: 0.65
         }
       })
     });
 
     const data = await aiRes.json();
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const extracted = parts.filter(p => !p.thought && p.text).map(p => p.text).join('').trim();
     const isFirstTurn = cleanHistory.length <= 1;
-    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
+    const reply = extracted
+      || (data?.error?.message ? `⚠️ Aviso API: ${data.error.message}` : '')
       || (isFirstTurn
         ? `¡Hola! Soy ${agentName || 'tu asistente'} de ${bizName || 'nuestro centro'}. ¿Me indicas tu nombre por favor para ayudarte mejor?`
         : `¡Perfecto! En ${bizName || 'nuestro salón'} estaremos encantados de atenderte. ¿Qué servicio te gustaría reservar o sobre cuál quieres información?`);
 
     return res.status(200).json({ reply });
-
+  } catch (err) {
+    return res.status(200).json({
+      reply: '¡Hola! Encantado de saludarte. ¿Me indicas tu nombre por favor para atenderte de inmediato?'
+    });
   }
 };
