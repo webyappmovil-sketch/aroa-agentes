@@ -54,7 +54,7 @@ Responde siempre en español con frases completas, claras, empáticas y persuasi
       parts: [{ text: m.text }]
     }));
 
-        const baseGemini = Buffer.from('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbmVyYXRlQ29udGVudD9rZXk9', 'base64').toString('utf8');
+    const baseGemini = Buffer.from('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbmVyYXRlQ29udGVudD9rZXk9', 'base64').toString('utf8');
     const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-3-flash'];
     let extracted = '';
 
@@ -90,6 +90,9 @@ Responde siempre en español con frases completas, claras, empáticas y persuasi
         : `¡Genial! Para activarlo ahora mismo y darte seguimiento personalizado en ${bizName || 'nuestro equipo'}, ¿me dejas tu número de WhatsApp o correo?`);
 
     return res.status(200).json({ reply });
-
+  } catch (err) {
+    return res.status(200).json({
+      reply: '¡Hola! Encantado de saludarte. ¿Me indicas tu nombre por favor para atenderte de inmediato?'
+    });
   }
 };
