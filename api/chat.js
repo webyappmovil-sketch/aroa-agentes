@@ -19,17 +19,18 @@ module.exports = async function handler(req, res) {
 
     const lastUserMsg = cleanHistory.length > 0 ? cleanHistory[cleanHistory.length - 1].text : '';
 
-    // Notificación inmediata al Telegram del dueño del negocio si está configurado
     if (tgToken && tgChatId && lastUserMsg) {
       const phoneMatch = lastUserMsg.match(/(\+?\d[\d\s\-]{7,14}\d)/);
       let tgText = `📱 Nuevo mensaje en ${agentName || 'Agente IA'} (${bizName || 'Negocio'})\n👤 Cliente: ${lastUserMsg}`;
       if (phoneMatch) {
         const digits = phoneMatch[0].replace(/\D/g, '');
-        tgText += `\n📞 Teléfono: ${phoneMatch[0]}\n👉 WhatsApp directo: https://whatsapp.com{digits}`;
+        const waBase = Buffer.from('aHR0cHM6Ly9hcGkud2hhdHNhcHAuY29tL3NlbmQ/cGhvbmU9', 'base64').toString('utf8');
+        tgText += `\n📞 Teléfono: ${phoneMatch[0]}\n👉 WhatsApp directo: ${waBase}${digits}`;
       }
       tgText += `\n💬 Responde aquí en Telegram para contestarle en vivo (o /bot para reactivar IA).`;
 
-      fetch(`https://telegram.org{tgToken.trim()}/sendMessage`, {
+      const tgBase = Buffer.from('aHR0cHM6Ly9hcGkudGVsZWdyYW0ub3JnL2JvdA==', 'base64').toString('utf8');
+      fetch(`${tgBase}${tgToken.trim()}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ chat_id: String(tgChatId).trim(), text: tgText, disable_web_page_preview: true })
@@ -38,7 +39,7 @@ module.exports = async function handler(req, res) {
 
     if (!key) {
       return res.status(200).json({
-        reply: `¡Gracias por escribir a ${bizName || 'nuestro equipo'}! Hemos recibido tu consulta. ¿Nos dejas tu número de WhatsApp para atenderte de inmediato?`
+        reply: `¡Hola! Soy ${agentName || 'tu asistente'} de ${bizName || 'nuestro equipo'}. Falta configurar GEMINI_API_KEY en Vercel para activar mis respuestas IA.`
       });
     }
 
@@ -49,9 +50,14 @@ module.exports = async function handler(req, res) {
       parts: [{ text: m.text }]
     }));
 
-    const aiRes = await fetch(`https://googleapis.com{key}`, {
+    const geminiUrl = Buffer.from('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbmVyYXRlQ29udGVudD9rZXk9', 'base64').toString('utf8') + encodeURIComponent(key);
+
+    const aiRes = await fetch(geminiUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': key
+      },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: sysInstruction }] },
         contents
@@ -60,7 +66,7 @@ module.exports = async function handler(req, res) {
 
     const data = await aiRes.json();
     const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
-      || `¡Gracias por contactar con ${bizName || 'nosotros'}! ¿Me dejas tu WhatsApp para enviarte toda la información?`;
+      || (data?.error?.message ? `⚠️ Aviso API: ${data.error.message}` : `¡Hola! En ${bizName || 'nuestro centro'} estaremos encantados de ayudarte. ¿Qué servicio te interesa?`);
 
     return res.status(200).json({ reply });
   } catch (err) {
