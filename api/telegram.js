@@ -10,7 +10,10 @@ module.exports = async function handler(req, res) {
     const { tgToken, tgChatId, offset } = body;
     if (!tgToken || !tgChatId) return res.status(200).json({ ok: true, replies: [], nextOffset: offset || 0 });
 
-    const url = `https://telegram.org{tgToken.trim()}/getUpdates${offset ? `?offset=${Number(offset) + 1}` : ''}`;
+    const tgBase = Buffer.from('aHR0cHM6Ly9hcGkudGVsZWdyYW0ub3JnL2JvdA==', 'base64').toString('utf8');
+    const qOff = Number(offset || 0) > 0 ? `?offset=${Number(offset) + 1}` : '';
+    const url = `${tgBase}${tgToken.trim()}/getUpdates${qOff}`;
+
     const tgRes = await fetch(url);
     const data = await tgRes.json();
 
@@ -30,14 +33,14 @@ module.exports = async function handler(req, res) {
 
       if (text.toLowerCase() === '/bot') {
         replies.push({ type: 'bot_resume' });
-        fetch(`https://telegram.org{tgToken.trim()}/sendMessage`, {
+        fetch(`${tgBase}${tgToken.trim()}/sendMessage`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ chat_id: String(tgChatId).trim(), text: '🤖 Asistente IA 24/7 reactivado.' })
         }).catch(() => {});
       } else {
         replies.push({ type: 'human', text });
-        fetch(`https://telegram.org{tgToken.trim()}/sendMessage`, {
+        fetch(`${tgBase}${tgToken.trim()}/sendMessage`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ chat_id: String(tgChatId).trim(), text: '✅ Respuesta entregada al cliente (IA en pausa).' })
