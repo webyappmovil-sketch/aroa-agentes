@@ -78,7 +78,7 @@
     setTimeout(() => { btn.textContent = prev; }, 1800);
   };
 
-  function getMenuForRole(role) {
+    function getMenuForRole(role) {
     if (role === 'super_admin') {
       return [
         { id: 'agents', label: '🤖 Mis Agentes 24/7' },
@@ -98,19 +98,17 @@
     }
     return [
       { id: 'businesses', label: '🏪 Mis Negocios' },
-      { id: 'agents', label: '🤖 Agente de Prueba' }
+      { id: 'agents', label: '🤖 Mis Agentes' }
     ];
   }
-
   function renderNav() {
     const items = getMenuForRole(userProfile.role);
     if (!activeTab || !items.some(i => i.id === activeTab)) activeTab = items[0].id;
     navEl.innerHTML = items.map(item => {
       const active = item.id === activeTab;
-      return `<button type="button" onclick="window.switchTab('${item.id}')" class="px-3.5 py-2.5 rounded-xl text-left text-xs sm:text-sm font-extrabold whitespace-nowrap transition ${active ? 'bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/20' : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white'}">${item.label}</button>`;
+      return `${'<' + 'button'} type="button" onclick="window.switchTab('${item.id}')" class="px-3.5 py-2.5 rounded-xl text-left text-xs sm:text-sm font-extrabold whitespace-nowrap transition ${active ? 'bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/20' : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white'}">${item.label}</button>`;
     }).join('');
   }
-
   window.switchTab = function(tabId) {
     activeTab = tabId;
     testingAgent = null;
@@ -118,8 +116,7 @@
     renderNav();
     renderCurrentTab();
   };
-
-    async function renderCurrentTab() {
+  async function renderCurrentTab() {
     try {
       if (activeTab === 'agents') return await renderAgentsTab();
       if (activeTab === 'franchises') return await renderFranchisesTab();
@@ -127,13 +124,10 @@
       if (activeTab === 'businesses') return await renderBusinessesTab();
       if (activeTab === 'payments') return await renderPaymentsTab();
     } catch (err) {
-      mainEl.innerHTML = `<div class="p-5 rounded-2xl bg-red-500/15 border border-red-500/40 text-xs text-red-200">⚠️ Revisa las reglas de Firestore en Firebase (<code>allow read, write: if true;</code>): ${err.message || err}</div>`;
+      mainEl.innerHTML = `<div class="p-5 rounded-2xl bg-red-500/15 border border-red-500/40 text-xs text-red-200">⚠️ Error cargando sección: ${err.message || err}</div>`;
     }
   }
-
-
-  // === 1. ESTUDIO DE AGENTES IA 24/7 + QR + HISTÓRICO POR FECHA + INTERVENCIÓN HUMANA ===
-    async function renderAgentsTab() {
+  async function renderAgentsTab() {
     const isSeller = userProfile.role === 'seller';
     let snap;
     if (userProfile.role === 'super_admin') {
@@ -142,67 +136,66 @@
       snap = await aroaDb.collection('agents').where('ownerUid', '==', currentUser.uid).get();
     }
     const agents = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-
-    if (isSeller && agents.length === 0) {
-      const demoRef = aroaDb.collection('agents').doc();
-      const demoData = {
-        name: `Asistente Demo • ${userProfile.name}`,
-        bizName: 'Demostración Comercial 24/7',
-        goal: 'Agendar Citas (Setter)',
-        knowledge: 'Empresa: AROA IA\nServicios: Asistentes Virtuales IA 24/7 para Web, QR y Telegram.',
-        systemPrompt: 'Eres un asistente virtual comercial 24/7. Demuestra al dueño del negocio cómo atiendes clientes, respondes preguntas y recoges su WhatsApp para cerrar ventas.',
-        welcome: `¡Hola! 👋 Soy el Asistente IA de demostración de ${userProfile.name}. Pregúntame lo que quieras para ver cómo atiendo a tus clientes 24/7.`,
-        tgToken: '',
-        tgChatId: '',
-        ownerUid: currentUser.uid,
-        ownerRole: 'seller',
-        createdAt: new Date().toISOString(),
-        dateKey: aroaFormatDateKey()
-      };
-      await demoRef.set(demoData);
-      agents.push({ id: demoRef.id, ...demoData });
+    let approvedBiz = new Array();
+    if (isSeller) {
+      const bSnap = await aroaDb.collection('businesses').where('sellerUid', '==', currentUser.uid).get();
+      approvedBiz = bSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(b => b.status === 'activo');
+      if (agents.length === 0) {
+        const demoRef = aroaDb.collection('agents').doc();
+        const demoData = {
+          name: `Asistente Demo • ${userProfile.name}`,
+          bizName: 'Demostración Comercial 24/7',
+          goal: 'Agendar Citas (Setter)',
+          isDemo: true,
+          knowledge: 'Empresa: AROA IA\nServicios: Asistentes Virtuales IA 24/7 para Web, QR y Telegram.',
+          systemPrompt: 'Eres un asistente virtual comercial 24/7. Demuestra al dueño del negocio cómo atiendes clientes, respondes preguntas y recoges su WhatsApp para cerrar ventas.',
+          welcome: `¡Hola! 👋 Soy el Asistente IA de demostración de ${userProfile.name}. Pregúntame lo que quieras para ver cómo atiendo a tus clientes 24/7.`,
+          tgToken: '',
+          tgChatId: '',
+          ownerUid: currentUser.uid,
+          ownerRole: 'seller',
+          createdAt: new Date().toISOString(),
+          dateKey: aroaFormatDateKey()
+        };
+        await demoRef.set(demoData);
+        agents.push({ id: demoRef.id, ...demoData });
+      }
     }
-
+    const canCreate = !isSeller || approvedBiz.length > 0;
     const visibleAgents = testingAgent ? agents.filter(a => a.id === testingAgent.id) : agents;
-
     mainEl.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 p-4 rounded-2xl">
         <div>
-          <h1 class="text-base sm:text-lg font-black text-white">${isSeller ? '🤖 Mi Agente de Prueba Comercial' : '🤖 Estudio de Agentes IA 24/7'}</h1>
-          <p class="text-xs text-slate-400">Extrae info de cualquier web, suma tu experiencia, genera el prompt experto y despliega con QR y Telegram.</p>
+          <h1 class="text-base sm:text-lg font-black text-white">${isSeller ? '🤖 Mis Agentes (Demo + Negocios Activos)' : '🤖 Estudio de Agentes IA 24/7'}</h1>
+          <p class="text-xs text-slate-400">${isSeller ? (approvedBiz.length > 0 ? `Tienes ${approvedBiz.length} negocio(s) aprobados para crear su agente definitivo.` : 'Usa tu Agente Demo para vender. Para crear agentes reales, solicita activación en Mis Negocios.') : 'Extrae info de cualquier web, suma tu experiencia, genera el prompt experto y despliega con QR y Telegram.'}</p>
         </div>
-        ${(!isSeller && !testingAgent) ? `<button type="button" id="btn-toggle-new-agent" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">+ Nuevo Agente IA</button>` : ''}
+        ${(canCreate && !testingAgent) ? `${'<' + 'button'} type="button" id="btn-toggle-new-agent" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">+ ${isSeller ? 'Crear Agente de Negocio Aprobado' : 'Nuevo Agente IA'}</button>` : ''}
       </div>
-
       <form id="form-agent" class="hidden bg-slate-900 border border-cyan-500/40 p-5 rounded-2xl space-y-4 shadow-2xl">
         <div class="flex justify-between items-center border-b border-slate-800 pb-3">
           <h2 id="form-agent-title" class="text-sm sm:text-base font-extrabold text-amber-300">✨ Configurar Agente IA 24/7</h2>
-          <button type="button" id="btn-cancel-agent" class="text-xs text-slate-400 hover:text-white font-bold">✕ Cerrar</button>
+          ${'<' + 'button'} type="button" id="btn-cancel-agent" class="text-xs text-slate-400 hover:text-white font-bold">✕ Cerrar</button>
         </div>
         <input type="hidden" id="ag-id" />
-
-        <!-- 1. Extraer Información desde URL -->
         <div class="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2">
           <label class="block text-xs font-extrabold text-cyan-400">🌐 1. Extraer Información desde URL de la Web (se suma a tu información manual)</label>
           <div class="flex flex-wrap gap-2">
             <input id="ag-url" type="text" placeholder="https://webdelcliente.com" class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white outline-none focus:border-cyan-400" />
-            <button type="button" id="btn-extract-web" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs transition">🌐 Extraer Web + Crear Prompt</button>
+            ${'<' + 'button'} type="button" id="btn-extract-web" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs transition">🌐 Extraer Web + Crear Prompt</button>
           </div>
         </div>
-
-        <!-- Nombre, Negocio y Objetivo Principal -->
         <div class="grid sm:grid-cols-3 gap-3">
           <div>
             <label class="block text-xs font-bold text-slate-300 mb-1">Nombre del Agente</label>
-            <input id="ag-name" required placeholder="Ej. Aroa • Asistente Ecuaweb" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+            <input id="ag-name" required placeholder="Ej. Aroa • Asistente Ventas" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-300 mb-1">Nombre del Negocio</label>
-            <input id="ag-biz" required placeholder="Ej. Ecuaweb y App Móvil" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+            ${isSeller ? `${'<' + 'select'} id="ag-biz" required class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white">${approvedBiz.map(b => `<option value="${b.bizName}">${b.bizName}</option>`).join('')}</select>` : `<input id="ag-biz" required placeholder="Ej. Ecuaweb y App Móvil" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />`}
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-300 mb-1">Objetivo Principal</label>
-            <select id="ag-goal" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white">
+            ${'<' + 'select'} id="ag-goal" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white">
               <option value="Agendar Citas (Setter)">📅 Agendar Citas (Setter)</option>
               <option value="Soporte 24/7">🛠️ Soporte 24/7</option>
               <option value="Cualificar Leads y Ventas">💰 Cualificar Leads y Ventas</option>
@@ -210,26 +203,20 @@
             </select>
           </div>
         </div>
-
-        <!-- 2. Base de Conocimiento (Web + Experiencia manual) -->
         <div>
-          <label class="block text-xs font-extrabold text-sky-300 mb-1">📘 2. Base de Conocimiento (Info extraída de la Web + Experiencia y datos manuales que añadas aquí)</label>
-          <textarea id="ag-knowledge" rows="4" placeholder="Empresa: Ecuaweb y App Móvil&#10;Sector: Diseño web y desarrollo de miniapps&#10;Servicios, precios y experiencia..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white leading-relaxed"></textarea>
+          <label class="block text-xs font-extrabold text-sky-300 mb-1">📘 2. Base de Conocimiento (Info extraída de la Web + Experiencia y datos manuales)</label>
+          <textarea id="ag-knowledge" rows="4" placeholder="Servicios, precios, horarios y experiencia del negocio..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white leading-relaxed"></textarea>
         </div>
-
-        <!-- 3. Prompt Principal del Sistema -->
         <div class="space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <label class="text-xs font-extrabold text-pink-400">🎯 3. Prompt Principal del Sistema (Cerebro del Agente)</label>
             <div class="flex gap-2">
-              <button type="button" id="btn-copy-prompt" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-[11px]">📋 Copiar Prompt</button>
-              <button type="button" id="btn-gen-expert" class="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px]">👑 Generar Prompt Experto</button>
+              ${'<' + 'button'} type="button" id="btn-copy-prompt" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-[11px]">📋 Copiar Prompt</button>
+              ${'<' + 'button'} type="button" id="btn-gen-expert" class="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-[11px]">👑 Generar Prompt Experto</button>
             </div>
           </div>
           <textarea id="ag-prompt" rows="4" required placeholder="Pulsa 'Generar Prompt Experto' o 'Extraer Web + Crear Prompt'..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white leading-relaxed"></textarea>
         </div>
-
-        <!-- Saludo y Telegram del Cliente -->
         <div class="grid sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800">
           <div>
             <label class="block text-xs font-bold text-slate-300 mb-1">Saludo inicial al abrir QR/Link</label>
@@ -240,34 +227,31 @@
             <input id="ag-tg-token" placeholder="9252752373:AAH..." class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-cyan-300 mb-1">Telegram Chat ID (Cliente)</label>
+            ${'<' + 'label'} class="block text-xs font-bold text-cyan-300 mb-1">Telegram Chat ID (Cliente)</label>
             <input id="ag-tg-chat" placeholder="9165407568" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
           </div>
         </div>
-
         <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-          <button type="button" id="btn-copy-all" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs">📋 Copiar Todo (Prompt + Conocimiento)</button>
-          <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">💾 Guardar Agente IA</button>
+          ${'<' + 'button'} type="button" id="btn-copy-all" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs">📋 Copiar Todo (Prompt + Conocimiento)</button>
+          ${'<' + 'button'} type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">💾 Guardar Agente IA</button>
         </div>
       </form>
-
       <div id="live-test-zone"></div>
       <div id="history-zone"></div>
-
       <div class="grid md:grid-cols-2 gap-4">
-        ${visibleAgents.length === 0 ? '<div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 text-xs text-slate-400">Aún no has creado ningún agente. Pulsa <strong>+ Nuevo Agente IA</strong> para empezar.</div>' : ''}
+        ${visibleAgents.length === 0 ? '<div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 text-xs text-slate-400">Aún no has creado ningún agente.</div>' : ''}
         ${visibleAgents.map(ag => `
           <div class="p-5 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col justify-between space-y-3">
             <div>
               <div class="flex items-start justify-between gap-2">
                 <div>
-                  <span class="text-[11px] font-bold text-emerald-400">● Activo • ${ag.bizName}</span>
+                  <span class="text-[11px] font-bold text-emerald-400">● ${ag.isDemo ? 'Agente Demo' : 'Activo 24/7'} • ${ag.bizName}</span>
                   <h3 class="text-base font-black text-white mt-0.5">🤖 ${ag.name}</h3>
                   <div class="text-[11px] font-bold text-cyan-300">Objetivo: ${ag.goal || 'Soporte 24/7'}</div>
                 </div>
                 <div class="flex gap-1.5 shrink-0">
-                  <button type="button" onclick="window.startTestAgent('${ag.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-extrabold text-xs">▶ Probar</button>
-                  ${!isSeller ? `<button type="button" onclick="window.editAgent('${ag.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-200 font-bold text-xs">Editar</button>` : ''}
+                  ${'<' + 'button'} type="button" onclick="window.startTestAgent('${ag.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-extrabold text-xs">▶ Probar</button>
+                  ${(!isSeller || !ag.isDemo) ? `${'<' + 'button'} type="button" onclick="window.editAgent('${ag.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-200 font-bold text-xs">Editar</button>` : ''}
                 </div>
               </div>
               <p class="text-xs text-slate-400 mt-2 line-clamp-2">${ag.systemPrompt || ''}</p>
@@ -276,7 +260,7 @@
               ${'<' + 'button'} type="button" onclick="window.openHistoryModal('${ag.id}', '${ag.name.replace(/'/g, '')}')" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-bold text-[11px]">📜 Histórico</button>
               ${'<' + 'button'} type="button" onclick="window.copyAgentLink(this, '${ag.id}', '${ag.name.replace(/'/g, '')}', '${ag.bizName.replace(/'/g, '')}')" class="px-2.5 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/40 text-sky-300 font-bold text-[11px]">🔗 Link</button>
               ${'<' + 'button'} type="button" onclick="window.openAgentQr('${ag.id}', '${ag.name.replace(/'/g, '')}', '${ag.bizName.replace(/'/g, '')}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-bold text-[11px]">📱 QR</button>
-              ${!isSeller ? `${'<' + 'button'} type="button" onclick="window.deleteAgent('${ag.id}', '${ag.name.replace(/'/g, '')}')" class="ml-auto px-2.5 py-1.5 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 font-bold text-[11px]">🗑️</button>` : ''}
+              ${(!isSeller || !ag.isDemo) ? `${'<' + 'button'} type="button" onclick="window.deleteAgent('${ag.id}', '${ag.name.replace(/'/g, '')}')" class="ml-auto px-2.5 py-1.5 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 font-bold text-[11px]">🗑️</button>` : ''}
             </div>
           </div>
         `).join('')}
@@ -392,7 +376,6 @@
     if (testingAgent) renderLiveTestBox();
     if (histAgent) renderHistoryBox();
   }
-
   function renderLiveTestBox() {
     const zone = document.getElementById('live-test-zone');
     if (!zone || !testingAgent) return;
@@ -407,19 +390,19 @@
             <div class="font-extrabold text-sm text-white">💬 Prueba en Vivo: ${testingAgent.name}</div>
             <div id="test-status" class="text-[11px] text-emerald-100">• en línea • Respuesta IA 24/7</div>
           </div>
-          <button type="button" id="btn-close-test" class="px-3 py-1 rounded-lg bg-black/25 text-xs font-bold text-white">✕ Cerrar prueba</button>
+          ${'<' + 'button'} type="button" id="btn-close-test" class="px-3 py-1 rounded-lg bg-black/25 text-xs font-bold text-white">✕ Cerrar prueba</button>
         </div>
         <div class="p-3 bg-slate-900 border-b border-slate-800 flex flex-wrap gap-2">
-          <form id="human-form" class="flex-1 flex gap-2 min-w-[220px]">
-            <input id="human-input" placeholder="Intervenir como persona (pausa al bot)..." class="flex-1 px-3 py-1.5 rounded-lg bg-slate-950 border border-amber-400/60 text-xs text-white outline-none" />
-            <button type="submit" class="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-xs">👤 Responder como Persona</button>
+          ${'<' + 'form'} id="human-form" class="flex-1 flex gap-2 min-w-[220px]">
+            ${'<' + 'input'} id="human-input" placeholder="Intervenir como persona (pausa al bot)..." class="flex-1 px-3 py-1.5 rounded-lg bg-slate-950 border border-amber-400/60 text-xs text-white outline-none" />
+            ${'<' + 'button'} type="submit" class="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-xs">👤 Responder como Persona</button>
           </form>
-          <button type="button" id="btn-resume-bot" class="hidden px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-bold text-xs">🤖 Reactivar IA</button>
+          ${'<' + 'button'} type="button" id="btn-resume-bot" class="hidden px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-bold text-xs">🤖 Reactivar IA</button>
         </div>
         <div id="test-msgs" class="p-4 h-64 overflow-y-auto flex flex-col gap-2"></div>
-        <form id="test-form" class="p-2.5 bg-[#1f2c34] flex gap-2">
-          <input id="test-input" placeholder="Simula un mensaje de cliente aquí..." class="flex-1 px-4 py-2 rounded-full bg-[#2a3942] text-sm text-white outline-none" />
-          <button type="submit" class="w-10 h-10 rounded-full bg-[#00a884] text-white font-extrabold">➤</button>
+        ${'<' + 'form'} id="test-form" class="p-2.5 bg-[#1f2c34] flex gap-2">
+          ${'<' + 'input'} id="test-input" placeholder="Simula un mensaje de cliente aquí..." class="flex-1 px-4 py-2 rounded-full bg-[#2a3942] text-sm text-white outline-none" />
+          ${'<' + 'button'} type="submit" class="w-10 h-10 rounded-full bg-[#00a884] text-white font-extrabold">➤</button>
         </form>
       </div>
     `;
@@ -459,10 +442,7 @@
       }, { merge: true }).catch(() => {});
     }
     paintMsgs();
-    document.getElementById('btn-close-test').onclick = () => {
-      testingAgent = null;
-      renderAgentsTab();
-    };
+    document.getElementById('btn-close-test').onclick = () => { testingAgent = null; renderAgentsTab(); };
     btnResume.onclick = () => {
       testHumanMode = false;
       btnResume.classList.add('hidden');
@@ -560,18 +540,18 @@
             <h3 class="text-sm font-extrabold text-cyan-300">📜 Histórico por Fecha: ${histAgent.name}</h3>
             <p class="text-[11px] text-slate-400">Selecciona un día para abrir las conversaciones guardadas.</p>
           </div>
-          <button type="button" id="btn-close-hist" class="px-3 py-1 rounded-lg bg-slate-800 text-xs font-bold text-slate-300">✕ Cerrar</button>
+          ${'<' + 'button'} type="button" id="btn-close-hist" class="px-3 py-1 rounded-lg bg-slate-800 text-xs font-bold text-slate-300">✕ Cerrar</button>
         </div>
         ${dates.length === 0 ? '<div class="text-xs text-slate-400">Aún no hay conversaciones registradas para este agente.</div>' : `
           <div class="flex flex-wrap gap-2">
-            ${dates.map(dk => `<button type="button" onclick="window.selectHistDate('${dk}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${dk === selectedDateKey ? 'bg-cyan-500 text-slate-950' : 'bg-slate-950 border border-slate-800 text-slate-300'}">📅 ${dk} (${byDate[dk].length})</button>`).join('')}
+            ${dates.map(dk => `${'<' + 'button'} type="button" onclick="window.selectHistDate('${dk}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${dk === selectedDateKey ? 'bg-cyan-500 text-slate-950' : 'bg-slate-950 border border-slate-800 text-slate-300'}">📅 ${dk} (${byDate[dk].length})</button>`).join('')}
           </div>
           <div class="space-y-3 pt-2">
             ${dayConvs.map(c => `
               <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
                 <div class="flex items-center justify-between text-[11px] text-slate-400 border-b border-slate-800/80 pb-1.5">
                   <span>🕒 Hora: <strong class="text-white">${c.timeStr || ''}</strong> • ${(c.messages || new Array()).length} mensajes</span>
-                  <button type="button" onclick="window.deleteConvDoc('${c.id}')" class="text-red-400 hover:text-red-300 font-bold">🗑️ Eliminar</button>
+                  ${'<' + 'button'} type="button" onclick="window.deleteConvDoc('${c.id}')" class="text-red-400 hover:text-red-300 font-bold">🗑️ Eliminar</button>
                 </div>
                 <div class="space-y-1.5 max-h-48 overflow-y-auto">
                   ${(c.messages || new Array()).map(m => `<div class="text-xs px-2.5 py-1.5 rounded-lg ${m.who === 'Cliente' ? 'bg-emerald-500/15 text-emerald-200' : (m.who === 'Asesor Humano' ? 'bg-amber-500/15 text-amber-200' : 'bg-slate-900 text-slate-300')}"><strong>${m.who}:</strong> ${m.text}</div>`).join('')}
@@ -582,14 +562,8 @@
         `}
       </div>
     `;
-    document.getElementById('btn-close-hist').onclick = () => {
-      histAgent = null;
-      renderAgentsTab();
-    };
-    window.selectHistDate = (dk) => {
-      selectedDateKey = dk;
-      renderHistoryBox();
-    };
+    document.getElementById('btn-close-hist').onclick = () => { histAgent = null; renderAgentsTab(); };
+    window.selectHistDate = (dk) => { selectedDateKey = dk; renderHistoryBox(); };
     window.deleteConvDoc = async (docId) => {
       if (!confirm('¿Eliminar esta conversación definitivamente?')) return;
       await aroaDb.collection('conversations').doc(docId).delete();
@@ -604,13 +578,13 @@
         <h1 class="text-base sm:text-lg font-black text-white">🏢 Gestión de Franquiciados</h1>
         <p class="text-xs text-slate-400">Crea franquiciados y envíales su enlace único para activar su panel comercial.</p>
       </div>
-      <form id="form-franchise" class="bg-slate-900 border border-slate-800 p-4 rounded-2xl grid sm:grid-cols-5 gap-2.5">
-        <input id="fr-name" required placeholder="Nombre franquiciado" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
-        <input id="fr-phone" required placeholder="Teléfono / WhatsApp" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
-        <input id="fr-email" type="email" required placeholder="Correo electrónico" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
-        <input id="fr-date" type="date" required class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
-        <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs">+ Crear Franquicia</button>
-      </form>
+      \x3cform id="form-franchise" class="bg-slate-900 border border-slate-800 p-4 rounded-2xl grid sm:grid-cols-5 gap-2.5">
+        \x3cinput id="fr-name" required placeholder="Nombre franquiciado" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+        \x3cinput id="fr-phone" required placeholder="Teléfono / WhatsApp" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+        \x3cinput id="fr-email" type="email" required placeholder="Correo electrónico" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+        \x3cinput id="fr-date" type="date" required class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+        \x3cbutton type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs">+ Crear Franquicia\x3c/button>
+      \x3c/form>
       <div class="space-y-2">
         ${list.length === 0 ? '<div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 text-xs text-slate-500">No hay franquiciados registrados aún.</div>' : list.map(f => `
           <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -619,8 +593,8 @@
               <div class="text-slate-400">📞 ${f.phone} • ✉️ ${f.email} • 📅 ${f.date || ''}</div>
             </div>
             <div class="flex gap-2">
-              <button type="button" onclick="window.copyInviteLink(this, 'franchise', '${f.id}', '')" class="px-3 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-bold">🔗 Copiar Link</button>
-              <button type="button" onclick="window.delDoc('franchises', '${f.id}')" class="px-3 py-1.5 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 font-bold">🗑️</button>
+              \x3cbutton type="button" onclick="window.copyInviteLink(this, 'franchise', '${f.id}', '')" class="px-3 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-bold">🔗 Copiar Link\x3c/button>
+              \x3cbutton type="button" onclick="window.delDoc('franchises', '${f.id}')" class="px-3 py-1.5 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 font-bold">🗑️\x3c/button>
             </div>
           </div>
         `).join('')}
@@ -653,13 +627,13 @@
         <h1 class="text-base sm:text-lg font-black text-white">🤝 Equipo de Vendedores</h1>
         <p class="text-xs text-slate-400">Crea vendedores y comparte su enlace único para que entren con su agente de prueba y registro de negocios.</p>
       </div>
-      <form id="form-seller" class="bg-slate-900 border border-slate-800 p-4 rounded-2xl grid sm:grid-cols-5 gap-2.5">
-        <input id="sl-name" required placeholder="Nombre vendedor" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
-        <input id="sl-phone" required placeholder="Teléfono / WhatsApp" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
-        <input id="sl-email" type="email" required placeholder="Correo electrónico" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
-        <input id="sl-date" type="date" required class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
-        <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs">+ Crear Vendedor</button>
-      </form>
+      \x3cform id="form-seller" class="bg-slate-900 border border-slate-800 p-4 rounded-2xl grid sm:grid-cols-5 gap-2.5">
+        \x3cinput id="sl-name" required placeholder="Nombre vendedor" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+        \x3cinput id="sl-phone" required placeholder="Teléfono / WhatsApp" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+        \x3cinput id="sl-email" type="email" required placeholder="Correo electrónico" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+        \x3cinput id="sl-date" type="date" required class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+        \x3cbutton type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs">+ Crear Vendedor\x3c/button>
+      \x3c/form>
       <div class="space-y-2">
         ${list.length === 0 ? '<div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 text-xs text-slate-500">No hay vendedores registrados aún.</div>' : list.map(s => `
           <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -668,8 +642,8 @@
               <div class="text-slate-400">📞 ${s.phone} • ✉️ ${s.email} • 📅 ${s.date || ''}</div>
             </div>
             <div class="flex gap-2">
-              <button type="button" onclick="window.copyInviteLink(this, 'seller', '${s.id}', '${s.franchiseId || myFid}')" class="px-3 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-bold">🔗 Copiar Link</button>
-              <button type="button" onclick="window.delDoc('sellers', '${s.id}')" class="px-3 py-1.5 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 font-bold">🗑️</button>
+              \x3cbutton type="button" onclick="window.copyInviteLink(this, 'seller', '${s.id}', '${s.franchiseId || myFid}')" class="px-3 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-bold">🔗 Copiar Link\x3c/button>
+              \x3cbutton type="button" onclick="window.delDoc('sellers', '${s.id}')" class="px-3 py-1.5 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 font-bold">🗑️\x3c/button>
             </div>
           </div>
         `).join('')}
@@ -690,6 +664,7 @@
     };
   }
   async function renderBusinessesTab() {
+    const isSeller = userProfile.role === 'seller';
     let snap;
     if (userProfile.role === 'super_admin') {
       snap = await aroaDb.collection('businesses').get();
@@ -698,30 +673,46 @@
     } else {
       snap = await aroaDb.collection('businesses').where('sellerUid', '==', currentUser.uid).get();
     }
-    const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const list = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
     mainEl.innerHTML = `
       <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
-        <h1 class="text-base sm:text-lg font-black text-white">🏪 Negocios Captados</h1>
-        <p class="text-xs text-slate-400">Registra los negocios con sus datos de contacto y fecha de incorporación.</p>
+        <h1 class="text-base sm:text-lg font-black text-white">🏪 Negocios Captados y Activaciones</h1>
+        <p class="text-xs text-slate-400">${isSeller ? 'Registra tus negocios y solicita la activación de su agente IA una vez acordado el plan.' : 'Revisa los negocios captados y confirma el pago para habilitar el agente IA al vendedor.'}</p>
       </div>
-      <form id="form-biz" class="bg-slate-900 border border-slate-800 p-4 rounded-2xl grid sm:grid-cols-5 gap-2.5">
-        <input id="bz-name" required placeholder="Nombre del negocio" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
-        <input id="bz-contact" required placeholder="Persona de contacto" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
-        <input id="bz-phone" required placeholder="Teléfono / WhatsApp" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
-        <input id="bz-date" type="date" required class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
-        <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs">+ Registrar Negocio</button>
-      </form>
-      <div class="space-y-2">
-        ${list.length === 0 ? '<div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 text-xs text-slate-500">No hay negocios registrados todavía.</div>' : list.map(b => `
-          <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div class="space-y-0.5">
-              <div class="font-extrabold text-white text-sm">🏪 ${b.bizName}</div>
-              <div class="text-slate-400">👤 ${b.contact} • 📞 ${b.phone} • 📅 ${b.date || ''} • Por: ${b.sellerName || ''}</div>
-            </div>
-            <button type="button" onclick="window.delDoc('businesses', '${b.id}')" class="px-3 py-1.5 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 font-bold">🗑️</button>
-          </div>
-        `).join('')}
-      </div>
+      \x3cform id="form-biz" class="bg-slate-900 border border-slate-800 p-4 rounded-2xl grid sm:grid-cols-6 gap-2.5">
+        \x3cinput id="bz-name" required placeholder="Nombre del negocio" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+        \x3cinput id="bz-contact" required placeholder="Persona de contacto" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+        \x3cinput id="bz-phone" required placeholder="Teléfono / WhatsApp" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+        \x3cselect id="bz-plan" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white">
+          <option value="49">Plan Negocio (49 €)</option>
+          <option value="99">Plan Pro (99 €)</option>
+        \x3c/select>
+        \x3cinput id="bz-date" type="date" required value="${new Date().toISOString().slice(0,10)}" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+        \x3cbutton type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs">+ Registrar Negocio\x3c/button>
+      \x3c/form>
+      <div class="space-y-2.5">
+        ${list.length === 0 ? '<div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 text-xs text-slate-500">No hay negocios registrados todavía.</div>' : list.map(b => {
+          const st = b.status || 'sin_solicitar';
+          const badge = st === 'activo'
+            ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300">✅ Pago Confirmado • Agente Habilitado</span>'
+            : (st === 'pendiente_pago'
+              ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300">⏳ Pendiente de Confirmación de Pago</span>'
+              : '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300">📋 Prospecto Registrado</span>');
+          return `
+            \x3cdiv class="p-4 rounded-2xl bg-slate-900 border ${st === 'pendiente_pago' ? 'border-amber-400/50' : 'border-slate-800'} flex flex-wrap items-center justify-between gap-3 text-xs">
+              \x3cdiv class="space-y-1">
+                \x3cdiv class="font-extrabold text-white text-sm flex flex-wrap items-center gap-2">🏪 ${b.bizName} ${badge}\x3c/div>
+                \x3cdiv class="text-slate-400">👤 ${b.contact} • 📞 ${b.phone} • 💳 Plan ${b.planAmount || '49'} €/mes • 📅 ${b.date || ''} • Vendedor: \x3cstrong class="text-cyan-300">${b.sellerName || ''}\x3c/strong>\x3c/div>
+              \x3c/div>
+              \x3cdiv class="flex flex-wrap items-center gap-2">
+                ${(isSeller && st === 'sin_solicitar') ? `\x3cbutton type="button" onclick="window.requestBizActivation('${b.id}')" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold">📩 Solicitar Activación de Agente\x3c/button>` : ''}
+                ${(!isSeller && st !== 'activo') ? `\x3cbutton type="button" onclick="window.approveBizPayment('${b.id}', '${b.bizName.replace(/'/g, '')}', '${b.planAmount || '49'}')" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">✅ Confirmar Pago y Activar\x3c/button>` : ''}
+                \x3cbutton type="button" onclick="window.delDoc('businesses', '${b.id}')" class="px-2.5 py-1.5 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 font-bold">🗑️\x3c/button>
+              \x3c/div>
+            \x3c/div>
+          `;
+        }).join('')}
+      \x3c/div>
     `;
     document.getElementById('form-biz').onsubmit = async (e) => {
       e.preventDefault();
@@ -729,7 +720,9 @@
         bizName: document.getElementById('bz-name').value.trim(),
         contact: document.getElementById('bz-contact').value.trim(),
         phone: document.getElementById('bz-phone').value.trim(),
+        planAmount: document.getElementById('bz-plan').value,
         date: document.getElementById('bz-date').value,
+        status: isSeller ? 'sin_solicitar' : 'activo',
         sellerUid: currentUser.uid,
         sellerName: userProfile.name,
         franchiseId: userProfile.franchiseId || currentUser.uid,
@@ -737,7 +730,33 @@
       });
       renderBusinessesTab();
     };
+    window.requestBizActivation = async (bizId) => {
+      await aroaDb.collection('businesses').doc(bizId).set({
+        status: 'pendiente_pago',
+        requestedAt: new Date().toISOString()
+      }, { merge: true });
+      alert('✅ Solicitud enviada. En cuanto tu Franquiciado o Administrador confirme el pago, podrás crear el agente.');
+      renderBusinessesTab();
+    };
+    window.approveBizPayment = async (bizId, bizName, amount) => {
+      if (!confirm(`¿Confirmar el pago de ${amount} € para "${bizName}" y activar su agente al vendedor?`)) return;
+      await aroaDb.collection('businesses').doc(bizId).set({
+        status: 'activo',
+        approvedAt: new Date().toISOString(),
+        approvedBy: userProfile.name
+      }, { merge: true });
+      await aroaDb.collection('payments').add({
+        client: bizName,
+        concept: `Activación Agente IA (${amount} €/mes)`,
+        amount: amount,
+        date: new Date().toISOString().slice(0, 10),
+        ownerUid: currentUser.uid,
+        createdAt: new Date().toISOString()
+      });
+      renderBusinessesTab();
+    };
   }
+
   async function renderPaymentsTab() {
     const snap = await aroaDb.collection('payments').get();
     const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
