@@ -130,7 +130,7 @@
             <li>✅ Historial por fecha y conexión Telegram</li>
           </ul>
         </div>
-        <a href="#acceso" onclick="selectRegisterPlan('Negocio 49€')" class="mt-6 block text-center py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition">Empezar ahora</a>
+        <a href="javascript:void(0)" onclick="selectRegisterPlan('Negocio 49€')" class="mt-6 block text-center py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition">Empezar ahora</a>
       </div>
 
       <div class="p-6 rounded-2xl bg-slate-900 border-2 border-emerald-500 flex flex-col justify-between relative shadow-xl shadow-emerald-500/10">
@@ -145,7 +145,7 @@
             <li>✅ Historial completo agrupado por día y hora</li>
           </ul>
         </div>
-        <a href="#acceso" onclick="selectRegisterPlan('Agencia Pro 99€')" class="mt-6 block text-center py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition">Contratar Plan Pro</a>
+        <a href="javascript:void(0)" onclick="selectRegisterPlan('Agencia Pro 99€')" class="mt-6 block text-center py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition">Contratar Plan Pro</a>
       </div>
 
       <div class="p-6 rounded-2xl bg-slate-900/70 border border-slate-800 flex flex-col justify-between">
@@ -159,7 +159,7 @@
             <li>✅ Control de negocios, pagos y agentes propios</li>
           </ul>
         </div>
-        <a href="#acceso" onclick="selectRegisterPlan('Franquicia 290€')" class="mt-6 block text-center py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition">Solicitar Franquicia</a>
+        <a href="javascript:void(0)" onclick="selectRegisterPlan('Franquicia 290€')" class="mt-6 block text-center py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition">Solicitar Franquicia</a>
       </div>
     </div>
   </section>
@@ -195,10 +195,13 @@
       document.getElementById('inp-pass2').required = reg;
       btnSubmit.textContent = reg ? 'Crear Cuenta y Entrar →' : 'Entrar a la Plataforma →';
     }
+        const AROA_WA_PHONE = '34627467882';
     window.selectRegisterPlan = function(plan) {
-      chosenPlan = plan;
-      setMode(true);
+      const msg = encodeURIComponent(`¡Hola! 👋 Me interesa contratar el plan *${plan}* de AROA Agentes IA 24/7. ¿Me das información para activarlo?`);
+      const waUrl = atob('aHR0cHM6Ly9hcGkud2hhdHNhcHAuY29tL3NlbmQ/cGhvbmU9') + AROA_WA_PHONE + '&text=' + msg;
+      window.open(waUrl, '_blank');
     };
+
     tabLogin.onclick = () => setMode(false);
     tabReg.onclick = () => setMode(true);
     if (inviteRole) {
